@@ -1,0 +1,35 @@
+{
+  "name": "tzar-web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "An open-source, browser-based re-implementation of the Tzar: The Burden of the Crown engine",
+  "license": "MIT",
+  "type": "module",
+  "workspaces": [
+    "packages/core",
+    "packages/content",
+    "packages/sim",
+    "packages/protocol",
+    "packages/server",
+    "packages/client"
+  ],
+  "scripts": {
+    "build": "tsc --build",
+    "clean": "tsc --build --clean",
+    "typecheck": "tsc --build --force",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "dev:client": "npm run dev --workspace @tzar/client",
+    "dev:server": "npm run dev --workspace @tzar/server",
+    "lint": "tsc --build --force"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.30",
+    "typescript": "^5.4.5",
+    "vite": "^5.2.10",
+    "vitest": "^1.5.0"
+  },
+  "engines": {
+    "node": ">=18.18"
+  }
+}

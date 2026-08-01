@@ -1,0 +1,15 @@
+node_modules/
+dist/
+build/
+*.tsbuildinfo
+.DS_Store
+.env
+.env.local
+coverage/
+
+# Player-supplied original game data. Never commit these: they are
+# copyrighted by TalonSoft, Inc. / Take-Two Interactive. See docs/ASSETS.md.
+assets/original/
+packages/client/public/original/
+*.wdt
+*.rle
