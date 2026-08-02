@@ -73,6 +73,12 @@ function launch(
   fitCanvas();
   game.start();
 
+  // Extracted original art, if the player has any. Started here rather than
+  // awaited so the match is interactive immediately either way.
+  void game.loadAssets().then((found) => {
+    if (found) setStatus('');
+  });
+
   (menu as HTMLElement).hidden = true;
   (hudRoot as HTMLElement).hidden = false;
 

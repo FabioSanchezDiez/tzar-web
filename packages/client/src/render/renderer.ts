@@ -25,6 +25,7 @@ import {
   type World,
 } from '@tzar/sim';
 import { SpriteAtlas, type Sprite } from '../assets/atlas.js';
+import { AssetLibrary } from '../assets/library.js';
 import { Camera, TILE_HEIGHT, TILE_WIDTH, type ScreenPoint } from './camera.js';
 
 /** Player colours, indexed by slot. */
@@ -39,6 +40,34 @@ export const PLAYER_COLOURS: readonly string[] = [
   '#b0b0b0', // grey
 ];
 
+/**
+ * Map a world-space facing onto a sprite sheet row.
+ *
+ * Tzar's rows run clockwise from "away from the camera": row 0 is a unit's
+ * back, row 2 faces screen right, row 4 faces the camera, row 6 faces screen
+ * left. The simulation, which knows nothing about the projection, measures
+ * angle 0 along world +x — and world +x projects to screen down-right, which is
+ * row 3. Hence the three-eighths of a turn: it is the isometric projection
+ * showing up in the one place that has to bridge the two spaces.
+ */
+const FACING_OFFSET_TURNS = 3 / 8;
+
+function facingToDirection(facing: number, directions: number): number {
+  if (directions <= 1) return 0;
+  const turns = facing / 65536 + FACING_OFFSET_TURNS;
+  // Rounding, not flooring: a sprite should switch at the midpoint between two
+  // facings, not as soon as the unit leaves one exactly.
+  return ((Math.round(turns * directions) % directions) + directions) % directions;
+}
+
+/** A cheap, stable scramble of a tile coordinate, for picking tile variants. */
+function tileHash(tx: number, ty: number): number {
+  let h = (Math.imul(tx, 0x27d4eb2d) ^ Math.imul(ty, 0x165667b1)) >>> 0;
+  h ^= h >>> 15;
+  h = Math.imul(h, 0x2545f491) >>> 0;
+  return (h ^ (h >>> 13)) >>> 0;
+}
+
 const TERRAIN_COLOURS: readonly string[] = [
   '#4a7a3a', // Grass
   '#6b5638', // Dirt
@@ -48,6 +77,27 @@ const TERRAIN_COLOURS: readonly string[] = [
   '#2c5e8a', // DeepWater
   '#6e6a63', // Rock
 ];
+
+/**
+ * Which animation each unit state plays.
+ *
+ * The extractor names sheets after these, so a state with no sheet of its own
+ * quietly falls back to the walk cycle rather than to a coloured box.
+ */
+const STATE_ANIMATION: Readonly<Record<number, string>> = {
+  [UnitState.Idle]: 'idle',
+  [UnitState.Moving]: 'walk',
+  [UnitState.Attacking]: 'attack',
+  [UnitState.Gathering]: 'attack',
+  [UnitState.ReturningResources]: 'walk',
+  [UnitState.Building]: 'attack',
+  [UnitState.Repairing]: 'attack',
+  [UnitState.Casting]: 'attack',
+  [UnitState.Dead]: 'die',
+};
+
+/** Simulation ticks each animation frame is held for. */
+const TICKS_PER_FRAME = 2;
 
 export interface RenderOptions {
   /** The team whose fog of war is applied. */
@@ -65,6 +115,7 @@ export class Renderer {
   private readonly context: CanvasRenderingContext2D;
   private readonly registry: ContentRegistry;
   readonly atlas: SpriteAtlas;
+  readonly library = new AssetLibrary();
   readonly camera: Camera;
 
   /**
@@ -75,6 +126,9 @@ export class Renderer {
    * precisely so it can never leak back into anything the simulation reads.
    */
   private readonly previousPositions = new Map<number, { x: number; y: number }>();
+
+  /** The tick being drawn, so animation advances with the simulation. */
+  private tick = 0;
 
   constructor(canvas: HTMLCanvasElement, world: World, registry: ContentRegistry) {
     this.canvas = canvas;
@@ -129,6 +183,7 @@ export class Renderer {
    */
   render(world: World, options: RenderOptions, alpha: number): void {
     const context = this.context;
+    this.tick = world.tick;
     context.fillStyle = '#12100e';
     context.fillRect(0, 0, this.camera.viewportWidth, this.camera.viewportHeight);
 
@@ -156,32 +211,76 @@ export class Renderer {
         const terrain = world.map.terrainAt(tx, ty);
         const screen = this.camera.worldToScreen(tx + 0.5, ty + 0.5);
 
-        context.fillStyle = TERRAIN_COLOURS[terrain] ?? '#000000';
-        context.beginPath();
-        context.moveTo(screen.x, screen.y - halfHeight);
-        context.lineTo(screen.x + halfWidth, screen.y);
-        context.lineTo(screen.x, screen.y + halfHeight);
-        context.lineTo(screen.x - halfWidth, screen.y);
-        context.closePath();
-        context.fill();
+        const tiles = this.library.tilesFor(terrain);
+        if (tiles) {
+          // Pick a variant from the tile's own coordinates so the same ground
+          // draws the same way every frame — a variant chosen from a counter or
+          // the clock would shimmer as the camera moved.
+          const variant = tileHash(tx, ty) % tiles.variants;
+          // Half a pixel of overdraw: neighbouring diamonds share an edge, and
+          // at fractional zoom the seam between them would otherwise show the
+          // background through.
+          context.drawImage(
+            tiles.image,
+            0,
+            variant * tiles.height,
+            tiles.width,
+            tiles.height,
+            screen.x - halfWidth - 0.5,
+            screen.y - halfHeight - 0.5,
+            halfWidth * 2 + 1,
+            halfHeight * 2 + 1,
+          );
+        } else {
+          context.fillStyle = TERRAIN_COLOURS[terrain] ?? '#000000';
+          context.beginPath();
+          context.moveTo(screen.x, screen.y - halfHeight);
+          context.lineTo(screen.x + halfWidth, screen.y);
+          context.lineTo(screen.x, screen.y + halfHeight);
+          context.lineTo(screen.x - halfWidth, screen.y);
+          context.closePath();
+          context.fill();
+        }
 
         if (options.showGrid) {
+          context.beginPath();
+          context.moveTo(screen.x, screen.y - halfHeight);
+          context.lineTo(screen.x + halfWidth, screen.y);
+          context.lineTo(screen.x, screen.y + halfHeight);
+          context.lineTo(screen.x - halfWidth, screen.y);
+          context.closePath();
           context.strokeStyle = 'rgba(0, 0, 0, 0.15)';
           context.lineWidth = 1;
           context.stroke();
         }
 
-        // Rock is impassable cliff. A flat diamond would read as walkable
-        // ground, so it gets a raised cap.
+        // Rock is impassable cliff. Flat ground of any texture reads as
+        // walkable, so it gets a raised cap regardless of where the tile
+        // texture came from.
         if (terrain === Terrain.Rock) {
-          context.fillStyle = '#8b867d';
-          context.beginPath();
-          context.moveTo(screen.x, screen.y - halfHeight - halfHeight * 0.7);
-          context.lineTo(screen.x + halfWidth, screen.y - halfHeight * 0.7);
-          context.lineTo(screen.x, screen.y + halfHeight - halfHeight * 0.7);
-          context.lineTo(screen.x - halfWidth, screen.y - halfHeight * 0.7);
-          context.closePath();
-          context.fill();
+          const lift = halfHeight * 0.7;
+          if (tiles) {
+            context.drawImage(
+              tiles.image,
+              0,
+              (tileHash(tx, ty + 7) % tiles.variants) * tiles.height,
+              tiles.width,
+              tiles.height,
+              screen.x - halfWidth,
+              screen.y - halfHeight - lift,
+              halfWidth * 2,
+              halfHeight * 2,
+            );
+          } else {
+            context.fillStyle = '#8b867d';
+            context.beginPath();
+            context.moveTo(screen.x, screen.y - halfHeight - lift);
+            context.lineTo(screen.x + halfWidth, screen.y - lift);
+            context.lineTo(screen.x, screen.y + halfHeight - lift);
+            context.lineTo(screen.x - halfWidth, screen.y - lift);
+            context.closePath();
+            context.fill();
+          }
         }
       }
     }
@@ -254,6 +353,24 @@ export class Renderer {
     for (const drawable of drawables) drawable.draw();
   }
 
+  /**
+   * Pick an animation frame.
+   *
+   * Driven by the simulation tick rather than wall-clock time, so a replay
+   * looks identical to the match it came from. Offset by entity id so a rank of
+   * identical soldiers does not march in lockstep, which reads as one object.
+   */
+  private animationFrame(unit: Unit, framesPerDirection: number): number {
+    if (framesPerDirection <= 1) return 0;
+    if (unit.state === UnitState.Idle) return 0;
+
+    const elapsed = Math.floor(this.tick / TICKS_PER_FRAME) + unit.id;
+    // A death animation runs once and holds on its last frame; anything else
+    // loops.
+    if (unit.state === UnitState.Dead) return framesPerDirection - 1;
+    return elapsed % framesPerDirection;
+  }
+
   private drawUnit(world: World, unit: Unit, options: RenderOptions, alpha: number): void {
     if (unit.garrisonedIn !== 0) return;
 
@@ -266,10 +383,17 @@ export class Renderer {
       race: player.race,
       kind: 'unit',
       colour,
+      state: STATE_ANIMATION[unit.state] ?? 'walk',
     });
 
     const screen = this.interpolatedScreen(unit.id, unit.position, alpha);
-    this.drawSprite(sprite, screen.x, screen.y);
+    this.drawSprite(
+      sprite,
+      screen.x,
+      screen.y,
+      facingToDirection(unit.facing, sprite.directions),
+      this.animationFrame(unit, sprite.framesPerDirection),
+    );
 
     if (options.selection.has(unit.id)) {
       this.drawSelectionRing(screen.x, screen.y, Fixed.toFloat(def.radius) * 1.6, colour);
@@ -304,6 +428,9 @@ export class Renderer {
       colour,
     });
 
+    // Anchored at the near corner of the footprint rather than its centre:
+    // that is the tile the building visually stands on, and it is what keeps a
+    // large keep from appearing to hover half a block up the slope.
     const centre = this.camera.worldToScreen(
       building.tileX + building.footprint / 2,
       building.tileY + building.footprint / 2,
@@ -313,7 +440,7 @@ export class Renderer {
     // A foundation is drawn translucent, so an unfinished building reads as
     // unfinished without needing a separate sprite per construction stage.
     context.globalAlpha = building.complete ? 1 : 0.55;
-    this.drawSprite(sprite, centre.x, centre.y);
+    this.drawSprite(sprite, centre.x, centre.y, 0, building.id % sprite.framesPerDirection);
     context.globalAlpha = 1;
 
     if (options.selection.has(building.id)) {
@@ -350,7 +477,9 @@ export class Renderer {
       node.tileX + node.footprint / 2,
       node.tileY + node.footprint / 2,
     );
-    this.drawSprite(sprite, centre.x, centre.y);
+    // Trees and rock piles come as a handful of variants; picking by id keeps a
+    // forest from looking stamped out of one mould, and keeps it stable.
+    this.drawSprite(sprite, centre.x, centre.y, 0, node.id % sprite.framesPerDirection);
   }
 
   private drawProjectile(
@@ -469,10 +598,29 @@ export class Renderer {
     return this.camera.worldToScreen(previous.x + dx * alpha, previous.y + dy * alpha);
   }
 
-  private drawSprite(sprite: Sprite, screenX: number, screenY: number): void {
+  /**
+   * Blit one frame of a sprite, anchored at the point it touches the ground.
+   *
+   * Sheets are directions down, frames across; a placeholder is a one-by-one
+   * sheet, so both go through here unchanged.
+   */
+  private drawSprite(
+    sprite: Sprite,
+    screenX: number,
+    screenY: number,
+    direction = 0,
+    frame = 0,
+  ): void {
     const zoom = this.camera.zoom;
+    const column = sprite.framesPerDirection > 0 ? frame % sprite.framesPerDirection : 0;
+    const row = sprite.directions > 0 ? direction % sprite.directions : 0;
+
     this.context.drawImage(
       sprite.image,
+      column * sprite.width,
+      row * sprite.height,
+      sprite.width,
+      sprite.height,
       screenX - sprite.anchorX * zoom,
       screenY - sprite.anchorY * zoom,
       sprite.width * zoom,

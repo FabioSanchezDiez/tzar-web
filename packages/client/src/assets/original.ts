@@ -151,6 +151,7 @@ export function frameToSprite(frame: RleFrame, directions = 1): Sprite {
     anchorX: frame.anchorX,
     anchorY: frame.anchorY,
     directions,
+    framesPerDirection: 1,
   };
 }
 

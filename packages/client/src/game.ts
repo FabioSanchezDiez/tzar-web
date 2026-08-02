@@ -121,6 +121,22 @@ export class Game {
     if (start) this.renderer.camera.centreOnTile(start.tx, start.ty);
   }
 
+  /**
+   * Look for assets extracted from the player's own copy of the game.
+   *
+   * Deliberately not awaited by the caller before the first frame: a player
+   * without extracted assets should not wait on a request that is going to 404,
+   * and one with them sees placeholders for a few frames at worst.
+   */
+  async loadAssets(): Promise<boolean> {
+    const found = await this.renderer.library.load();
+    if (!found) return false;
+
+    this.renderer.atlas.useLibrary(this.renderer.library);
+    await this.audio.loadSamples(this.renderer.library.soundFiles);
+    return true;
+  }
+
   get world(): World {
     return this.simulation.world;
   }

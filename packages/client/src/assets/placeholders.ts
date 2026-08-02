@@ -74,7 +74,7 @@ function buildUnit(request: PlaceholderRequest): Sprite {
   context.lineWidth = 1;
   context.strokeRect(width / 2 - 5.5, height - 6.5 - bodyHeight, 11, bodyHeight + 1);
 
-  return { image: canvas, width, height, anchorX: width / 2, anchorY: height - 4, directions: 1 };
+  return { image: canvas, width, height, anchorX: width / 2, anchorY: height - 4, directions: 1, framesPerDirection: 1 };
 }
 
 function buildBuilding(request: PlaceholderRequest): Sprite {
@@ -124,7 +124,7 @@ function buildBuilding(request: PlaceholderRequest): Sprite {
   context.lineWidth = 1;
   context.stroke();
 
-  return { image: canvas, width, height, anchorX: halfW, anchorY: baseY, directions: 1 };
+  return { image: canvas, width, height, anchorX: halfW, anchorY: baseY, directions: 1, framesPerDirection: 1 };
 }
 
 function buildResource(request: PlaceholderRequest): Sprite {
@@ -160,7 +160,7 @@ function buildResource(request: PlaceholderRequest): Sprite {
     context.stroke();
   }
 
-  return { image: canvas, width, height, anchorX: width / 2, anchorY: height - 6, directions: 1 };
+  return { image: canvas, width, height, anchorX: width / 2, anchorY: height - 6, directions: 1, framesPerDirection: 1 };
 }
 
 function buildProjectile(request: PlaceholderRequest): Sprite {
@@ -172,7 +172,7 @@ function buildProjectile(request: PlaceholderRequest): Sprite {
   context.arc(size / 2, size / 2, size / 2 - 0.5, 0, Math.PI * 2);
   context.fill();
 
-  return { image: canvas, width: size, height: size, anchorX: size / 2, anchorY: size / 2, directions: 1 };
+  return { image: canvas, width: size, height: size, anchorX: size / 2, anchorY: size / 2, directions: 1, framesPerDirection: 1 };
 }
 
 function createCanvas(width: number, height: number): {

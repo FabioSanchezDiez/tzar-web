@@ -69,6 +69,9 @@ export class AudioEngine {
     this.master = this.context.createGain();
     this.master.gain.value = this.volume;
     this.master.connect(this.context.destination);
+
+    // Anything downloaded before the context existed can be decoded now.
+    void this.decodePending();
   }
 
   get ready(): boolean {
@@ -78,6 +81,40 @@ export class AudioEngine {
   /** Register a decoded sound, from player-supplied original audio. */
   registerSound(id: SoundId, buffer: AudioBuffer): void {
     this.buffers.set(id, buffer);
+  }
+
+  /**
+   * Fetch and decode extracted original clips.
+   *
+   * The bytes are downloaded now but decoding waits for an audio context, which
+   * only exists after the player's first click. Holding the encoded data means
+   * the first sound of the match plays from the real sample rather than from a
+   * synthesised stand-in.
+   */
+  async loadSamples(files: Readonly<Record<string, string>>): Promise<void> {
+    await Promise.all(
+      Object.entries(files).map(async ([id, file]) => {
+        try {
+          const response = await fetch(`game/${file}`);
+          if (!response.ok) return;
+          this.encoded.set(id as SoundId, await response.arrayBuffer());
+        } catch {
+          // A missing clip is not worth reporting: the synthesised cue covers it.
+        }
+      }),
+    );
+    await this.decodePending();
+  }
+
+  private readonly encoded = new Map<SoundId, ArrayBuffer>();
+
+  private async decodePending(): Promise<void> {
+    if (!this.context) return;
+    for (const [id, data] of [...this.encoded]) {
+      const buffer = await this.decode(data);
+      if (buffer) this.buffers.set(id, buffer);
+      this.encoded.delete(id);
+    }
   }
 
   async decode(data: ArrayBuffer): Promise<AudioBuffer | null> {
