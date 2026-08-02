@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
+    <title>tzar-web</title>
+    <meta
+      name="description"
+      content="An open-source browser re-implementation of the Tzar: The Burden of the Crown engine."
+    />
+  </head>
+  <body>
+    <canvas id="viewport"></canvas>
+
+    <div id="hud" hidden></div>
+
+    <div id="minimap-frame">
+      <canvas id="minimap" width="200" height="200"></canvas>
+    </div>
+
+    <div id="menu">
+      <div class="menu-panel">
+        <h1>tzar-web</h1>
+        <p class="menu-subtitle">
+          An open re-implementation of the <em>Tzar: The Burden of the Crown</em> engine.
+          Not affiliated with the rights holders. No game assets are distributed —
+          placeholder graphics are used until you supply your own copy.
+        </p>
+
+        <label class="menu-field">
+          <span>Name</span>
+          <input id="player-name" type="text" maxlength="24" value="Player" />
+        </label>
+
+        <label class="menu-field">
+          <span>Race</span>
+          <select id="race"></select>
+        </label>
+
+        <label class="menu-field">
+          <span>Relay</span>
+          <input id="relay-url" type="text" placeholder="ws://127.0.0.1:8080" />
+        </label>
+
+        <div class="menu-actions">
+          <button id="play-local" type="button">Skirmish (local)</button>
+          <button id="play-online" type="button">Play online</button>
+        </div>
+
+        <p id="menu-status" class="menu-status"></p>
+
+        <details class="menu-help">
+          <summary>Controls</summary>
+          <ul>
+            <li><b>Left click / drag</b> — select</li>
+            <li><b>Right click</b> — move, attack, gather or repair</li>
+            <li><b>A</b> — attack-move · <b>P</b> — patrol · <b>S</b> — stop · <b>H</b> — hold</li>
+            <li><b>Ctrl + 0-9</b> — save group · <b>0-9</b> — recall group</li>
+            <li><b>Middle drag / arrows / screen edge</b> — pan · <b>Wheel</b> — zoom</li>
+          </ul>
+        </details>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

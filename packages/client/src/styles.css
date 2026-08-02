@@ -1,0 +1,377 @@
+/*
+ * Client styling.
+ *
+ * Aiming at the look of the era the original came from — carved stone panels,
+ * warm parchment text, heavy borders — without copying any of its actual
+ * artwork. Everything here is plain CSS: gradients and borders, no images, so
+ * the repository stays free of anything resembling the original's assets.
+ */
+
+:root {
+  --stone-dark: #241f1a;
+  --stone: #342d25;
+  --stone-light: #4a4036;
+  --gold: #c9a227;
+  --gold-dim: #8a701c;
+  --parchment: #e6dcc3;
+  --parchment-dim: #a89c81;
+  --danger: #c0432f;
+  --player-colour: #4a7ec8;
+
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #0b0a09;
+  color: var(--parchment);
+  font-family: 'Trebuchet MS', 'Segoe UI', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+#viewport {
+  position: fixed;
+  inset: 0;
+  display: block;
+  /* The world is pixel art at heart; smoothing it turns crisp tiles to mush. */
+  image-rendering: pixelated;
+  cursor: crosshair;
+}
+
+/* --- Menu ----------------------------------------------------------------- */
+
+#menu {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 50% 30%, #2b2620 0%, #0b0a09 70%);
+  z-index: 20;
+}
+
+#menu[hidden] {
+  display: none;
+}
+
+.menu-panel {
+  width: min(460px, 92vw);
+  padding: 28px 30px 22px;
+  background: linear-gradient(180deg, var(--stone-light), var(--stone));
+  border: 2px solid var(--gold-dim);
+  border-radius: 4px;
+  box-shadow:
+    0 0 0 1px #1a1612,
+    0 18px 48px rgb(0 0 0 / 60%);
+}
+
+.menu-panel h1 {
+  margin: 0 0 6px;
+  font-size: 34px;
+  letter-spacing: 6px;
+  text-transform: uppercase;
+  color: var(--gold);
+  text-shadow: 0 2px 0 #1a1612;
+}
+
+.menu-subtitle {
+  margin: 0 0 20px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--parchment-dim);
+}
+
+.menu-field {
+  display: grid;
+  grid-template-columns: 74px 1fr;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+  font-size: 13px;
+}
+
+.menu-field input,
+.menu-field select {
+  padding: 7px 9px;
+  background: #1c1815;
+  border: 1px solid var(--stone-light);
+  border-radius: 3px;
+  color: var(--parchment);
+  font: inherit;
+  font-size: 13px;
+}
+
+.menu-field input:focus,
+.menu-field select:focus {
+  outline: 2px solid var(--gold-dim);
+  outline-offset: 1px;
+}
+
+.menu-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.menu-actions button {
+  flex: 1;
+  padding: 11px 12px;
+  background: linear-gradient(180deg, #57493a, #3b3128);
+  border: 1px solid var(--gold-dim);
+  border-radius: 3px;
+  color: var(--parchment);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  transition: background 120ms ease;
+}
+
+.menu-actions button:hover {
+  background: linear-gradient(180deg, #6b5946, #483c31);
+}
+
+.menu-actions button:active {
+  background: #33291f;
+}
+
+.menu-status {
+  min-height: 18px;
+  margin: 12px 0 0;
+  font-size: 12px;
+  color: var(--gold);
+}
+
+.menu-help {
+  margin-top: 14px;
+  font-size: 12px;
+  color: var(--parchment-dim);
+}
+
+.menu-help summary {
+  cursor: pointer;
+  color: var(--parchment);
+}
+
+.menu-help ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  line-height: 1.7;
+}
+
+/* --- HUD ------------------------------------------------------------------ */
+
+#hud {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  /* The HUD is an overlay: clicks must reach the world unless they land on an
+     actual control. */
+  pointer-events: none;
+}
+
+#hud[hidden] {
+  display: none;
+}
+
+.hud-resources {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  gap: 18px;
+  padding: 7px 16px;
+  background: linear-gradient(180deg, rgb(36 31 26 / 96%), rgb(36 31 26 / 78%));
+  border-bottom: 1px solid var(--gold-dim);
+  border-right: 1px solid var(--gold-dim);
+  border-bottom-right-radius: 5px;
+  pointer-events: auto;
+}
+
+.hud-resource {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-icon {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 45%);
+}
+
+.hud-icon-food { background: #c0553a; }
+.hud-icon-wood { background: #7a5230; }
+.hud-icon-stone { background: #8d8d86; }
+.hud-icon-gold { background: var(--gold); }
+.hud-icon-population { background: var(--player-colour); }
+
+.hud-value.is-capped {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.hud-bottom {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  gap: 10px;
+  align-items: stretch;
+  min-height: 118px;
+  padding: 8px 218px 8px 10px;
+  background: linear-gradient(0deg, rgb(28 24 20 / 97%), rgb(28 24 20 / 72%));
+  border-top: 2px solid var(--gold-dim);
+  pointer-events: auto;
+}
+
+.hud-selection {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-content: flex-start;
+  width: 300px;
+  overflow-y: auto;
+}
+
+.hud-card {
+  min-width: 78px;
+  padding: 6px 8px;
+  background: #2b2520;
+  border: 1px solid var(--stone-light);
+  border-left: 3px solid var(--player-colour);
+  border-radius: 3px;
+  font-size: 12px;
+}
+
+.hud-card-name {
+  font-weight: 700;
+}
+
+.hud-card-count,
+.hud-card-level {
+  color: var(--parchment-dim);
+  font-size: 11px;
+}
+
+/* A level 12 unit is the payoff of the whole experience system; it should be
+   unmistakable in the panel, not just another line of text. */
+.hud-card-level.is-hero {
+  color: var(--gold);
+  font-weight: 700;
+}
+
+.hud-commands {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-content: flex-start;
+  overflow-y: auto;
+}
+
+.hud-action {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 96px;
+  padding: 7px 9px;
+  background: linear-gradient(180deg, #4b4034, #362e26);
+  border: 1px solid var(--stone-light);
+  border-radius: 3px;
+  color: var(--parchment);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.hud-action:hover:not(:disabled) {
+  border-color: var(--gold-dim);
+  background: linear-gradient(180deg, #5d5041, #443a30);
+}
+
+.hud-action:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.hud-action-label {
+  font-weight: 700;
+}
+
+.hud-action-cost {
+  color: var(--parchment-dim);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-hint {
+  padding: 8px 4px;
+  color: var(--parchment-dim);
+  font-size: 12px;
+}
+
+.hud-status {
+  position: absolute;
+  right: 218px;
+  bottom: 126px;
+  padding: 4px 9px;
+  background: rgb(20 17 14 / 82%);
+  border-radius: 3px;
+  color: var(--gold);
+  font-size: 11.5px;
+  pointer-events: none;
+}
+
+/* --- Minimap -------------------------------------------------------------- */
+
+#minimap-frame {
+  position: fixed;
+  right: 8px;
+  bottom: 8px;
+  padding: 4px;
+  background: linear-gradient(180deg, var(--stone-light), var(--stone));
+  border: 2px solid var(--gold-dim);
+  border-radius: 4px;
+  z-index: 11;
+}
+
+#minimap {
+  display: block;
+  width: 200px;
+  height: 200px;
+  background: #0d0c0b;
+  image-rendering: pixelated;
+  cursor: pointer;
+}
+
+@media (max-width: 720px) {
+  .hud-bottom {
+    padding-right: 10px;
+    padding-bottom: 118px;
+  }
+
+  #minimap,
+  #minimap-frame {
+    width: 128px;
+    height: 128px;
+  }
+
+  #minimap {
+    width: 120px;
+    height: 120px;
+  }
+}
