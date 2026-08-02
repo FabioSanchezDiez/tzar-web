@@ -39,7 +39,7 @@ interface Manifest {
   version: number;
   generatedFrom: string;
   sprites: Record<string, SpriteEntry>;
-  terrain: Record<string, { file: string; variants: number }>;
+  terrain: Record<string, { file: string; variants: number; frames: number }>;
   sounds: Record<string, string>;
 }
 
@@ -105,12 +105,17 @@ function findPacks(gameDir: string): string {
 
 // --- Sprites -----------------------------------------------------------------
 
-/** Load an RLE and its companion anchor table by archive base name. */
-function loadSprite(archive: Archive, folder: string, base: string): Sprite | null {
+/** Load an RLE and its companion bounds table by archive base name. */
+function loadSprite(
+  archive: Archive,
+  folder: string,
+  base: string,
+  mask = false,
+): Sprite | null {
   const entry = archive.find(`${folder}\\${base}.RLE`);
   if (!entry) return null;
   const dat = archive.find(`${folder}\\${base}.DAT`);
-  return readSprite(archive.read(entry), dat ? archive.read(dat) : undefined);
+  return readSprite(archive.read(entry), dat ? archive.read(dat) : undefined, { mask });
 }
 
 /**
@@ -209,6 +214,19 @@ function extractBuildings(
       const entry = packSheet(sprite, join(outDir, file));
       entry.file = file;
       manifest.sprites[key] = entry;
+
+      // The `_S` companion is what plants a building on the ground rather than
+      // leaving it looking pasted on. Not every building has one.
+      const shadow = loadSprite(images, 'IMAGES\\BUILDING', `${base}_S`, true);
+      if (!shadow) continue;
+
+      const shadowKey = `${key}|shadow`;
+      const shadowFile = `sprites/${safeName(shadowKey)}.png`;
+      const shadowEntry = packSheet(shadow, join(outDir, shadowFile));
+      shadowEntry.file = shadowFile;
+      // A shadow shares its building's anchor, or it would sit somewhere else
+      // entirely: its own bounds describe a puddle, not a footprint.
+      manifest.sprites[shadowKey] = { ...shadowEntry, anchorX: entry.anchorX, anchorY: entry.anchorY };
     }
   }
 }
@@ -333,38 +351,60 @@ function extractTerrain(
       continue;
     }
 
-    const height = TILE_HEIGHT * TERRAIN_VARIANTS;
+    // A sheet several times taller than it is wide is an animation: the sea is
+    // five stacked frames, which is what `WATERFPS` in Tzar.ini cycles through.
+    const frames =
+      bitmap.height > bitmap.width && bitmap.height % bitmap.width === 0
+        ? bitmap.height / bitmap.width
+        : 1;
+    const bandHeight = Math.floor(bitmap.height / frames);
+
+    // Ground gets several variants so a field does not visibly repeat. Water
+    // gets one: the sea sheet has large-scale structure, and cutting unrelated
+    // patches out of it turns an open lake into a chequerboard. Its animation
+    // supplies all the variety it needs.
+    const variantCount = frames > 1 ? 1 : TERRAIN_VARIANTS;
+    const tiles = variantCount * frames;
+    const height = TILE_HEIGHT * tiles;
     const strip = new Uint8Array(TILE_WIDTH * height * 4);
 
-    for (let variant = 0; variant < TERRAIN_VARIANTS; variant++) {
+    for (let variant = 0; variant < variantCount; variant++) {
       // Walk diagonally through the source so variants do not share rows or
       // columns, which is what makes the repeat hard to spot.
       const originX = (variant * 137) % Math.max(1, bitmap.width - TILE_WIDTH);
-      const originY = (variant * 211) % Math.max(1, bitmap.height - TILE_HEIGHT);
+      const originY = (variant * 211) % Math.max(1, bandHeight - TILE_HEIGHT);
 
-      for (let y = 0; y < TILE_HEIGHT; y++) {
-        for (let x = 0; x < TILE_WIDTH; x++) {
-          // Inside the diamond when the Manhattan distance from the centre,
-          // normalised per axis, is within one.
-          const inside =
-            Math.abs(x - TILE_WIDTH / 2) / (TILE_WIDTH / 2) +
-              Math.abs(y - TILE_HEIGHT / 2) / (TILE_HEIGHT / 2) <=
-            1.001;
-          if (!inside) continue;
+      for (let frame = 0; frame < frames; frame++) {
+        // Every frame samples the same spot within its own band, so an animated
+        // tile ripples in place instead of sliding across the water.
+        const bandTop = frame * bandHeight;
+        const slot = variant * frames + frame;
 
-          const source = ((originY + y) % bitmap.height) * bitmap.width + ((originX + x) % bitmap.width);
-          const target = ((variant * TILE_HEIGHT + y) * TILE_WIDTH + x) * 4;
-          strip[target] = bitmap.pixels[source * 4] as number;
-          strip[target + 1] = bitmap.pixels[source * 4 + 1] as number;
-          strip[target + 2] = bitmap.pixels[source * 4 + 2] as number;
-          strip[target + 3] = 255;
+        for (let y = 0; y < TILE_HEIGHT; y++) {
+          for (let x = 0; x < TILE_WIDTH; x++) {
+            // Inside the diamond when the Manhattan distance from the centre,
+            // normalised per axis, is within one.
+            const inside =
+              Math.abs(x - TILE_WIDTH / 2) / (TILE_WIDTH / 2) +
+                Math.abs(y - TILE_HEIGHT / 2) / (TILE_HEIGHT / 2) <=
+              1.001;
+            if (!inside) continue;
+
+            const sy = bandTop + ((originY + y) % bandHeight);
+            const source = sy * bitmap.width + ((originX + x) % bitmap.width);
+            const target = ((slot * TILE_HEIGHT + y) * TILE_WIDTH + x) * 4;
+            strip[target] = bitmap.pixels[source * 4] as number;
+            strip[target + 1] = bitmap.pixels[source * 4 + 1] as number;
+            strip[target + 2] = bitmap.pixels[source * 4 + 2] as number;
+            strip[target + 3] = 255;
+          }
         }
       }
     }
 
     const out = `terrain/${kind}.png`;
     writeFileSync(join(outDir, out), encodePng(TILE_WIDTH, height, strip));
-    manifest.terrain[String(kind)] = { file: out, variants: TERRAIN_VARIANTS };
+    manifest.terrain[String(kind)] = { file: out, variants: variantCount, frames };
   }
 }
 

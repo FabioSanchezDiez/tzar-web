@@ -27,14 +27,22 @@ interface ManifestSprite {
 interface Manifest {
   readonly version: number;
   readonly sprites: Readonly<Record<string, ManifestSprite>>;
-  readonly terrain: Readonly<Record<string, { readonly file: string; readonly variants: number }>>;
+  readonly terrain: Readonly<
+    Record<string, { readonly file: string; readonly variants: number; readonly frames?: number }>
+  >;
   readonly sounds: Readonly<Record<string, string>>;
 }
 
-/** One terrain kind's pre-cut diamonds, stacked vertically. */
+/**
+ * One terrain kind's pre-cut diamonds, stacked vertically.
+ *
+ * Laid out variant-major: slot `variant * frames + frame`. Ground has a single
+ * frame; water has several, and cycling them is what makes the sea move.
+ */
 export interface TerrainTiles {
   readonly image: CanvasImageSource;
   readonly variants: number;
+  readonly frames: number;
   readonly width: number;
   readonly height: number;
 }
@@ -141,11 +149,13 @@ export class AssetLibrary {
             const image = new Image();
             image.addEventListener('load', () => {
               const variants = Math.max(1, entry.variants);
+              const frames = Math.max(1, entry.frames ?? 1);
               this.terrainTiles.set(Number(kind), {
                 image,
                 variants,
+                frames,
                 width: image.naturalWidth,
-                height: image.naturalHeight / variants,
+                height: image.naturalHeight / (variants * frames),
               });
               resolve();
             });

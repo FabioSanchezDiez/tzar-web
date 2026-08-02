@@ -79,7 +79,21 @@ export function readBounds(dat: Buffer | undefined): Bounds[] {
   return bounds;
 }
 
-export function readSprite(buffer: Buffer, dat?: Buffer): Sprite | null {
+export interface ReadOptions {
+  /**
+   * Decode as a shadow mask.
+   *
+   * The `_S` companions carry no pixel payload at all — their runs are pure
+   * geometry, alternating "transparent" and "in shadow" — so a run consumes no
+   * bytes and every covered pixel comes out the same translucent black.
+   */
+  readonly mask?: boolean;
+}
+
+/** How dark a shadow lands. Matches the original's weight closely enough. */
+const SHADOW_ALPHA = 110;
+
+export function readSprite(buffer: Buffer, dat?: Buffer, options?: ReadOptions): Sprite | null {
   if (buffer.length < PALETTE_OFFSET + 8 || buffer.toString('latin1', 0, 4) !== ' elr') return null;
 
   const palettised = buffer.readUInt32LE(4) === 8;
@@ -116,7 +130,8 @@ export function readSprite(buffer: Buffer, dat?: Buffer): Sprite | null {
       palette[i * 3 + 2] = buffer[PALETTE_OFFSET + i * 4 + 2] as number;
     }
   }
-  const pixelBytes = palettised ? 1 : 2;
+  const mask = options?.mask === true;
+  const pixelBytes = mask ? 0 : palettised ? 1 : 2;
 
   const frame = (index: number): Uint8Array => {
     const out = new Uint8Array(width * height * 4);
@@ -134,6 +149,10 @@ export function readSprite(buffer: Buffer, dat?: Buffer): Sprite | null {
         if (run === undefined) break;
         for (let i = 0; i < run && x < width; i++, x++) {
           const target = (y * width + x) * 4;
+          if (mask) {
+            out[target + 3] = SHADOW_ALPHA;
+            continue;
+          }
           if (palettised) {
             const colour = (buffer[p + i] as number) * 3;
             out[target] = palette[colour] as number;

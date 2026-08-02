@@ -84,6 +84,23 @@ export class SpriteAtlas {
     return this.loaded.size > 0 || (this.library?.available ?? false);
   }
 
+  /**
+   * Resolve a sprite only if real art exists for it.
+   *
+   * For decoration that has no placeholder equivalent — shadows, above all.
+   * Drawing a generated stand-in for those would be worse than drawing nothing.
+   */
+  resolveOptional(request: SpriteRequest): Sprite | null {
+    const library = this.library;
+    if (!library || !request.state) return null;
+
+    for (const candidate of this.registry.spriteKeysFor(request.race, request.key)) {
+      const key = `${candidate}|${request.state}`;
+      if (library.has(key)) return library.sprite(key);
+    }
+    return null;
+  }
+
   /** Resolve a sprite, generating a placeholder if nothing real is loaded. */
   resolve(request: SpriteRequest): Sprite {
     const cacheKey = `${request.race}|${request.key}|${request.state ?? ''}|${request.colour ?? ''}`;

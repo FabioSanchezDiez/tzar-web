@@ -99,6 +99,9 @@ const STATE_ANIMATION: Readonly<Record<number, string>> = {
 /** Simulation ticks each animation frame is held for. */
 const TICKS_PER_FRAME = 2;
 
+/** Water runs at four frames a second against a 20 Hz simulation. */
+const TICKS_PER_WATER_FRAME = 5;
+
 export interface RenderOptions {
   /** The team whose fog of war is applied. */
   readonly viewTeam: number;
@@ -215,8 +218,10 @@ export class Renderer {
         if (tiles) {
           // Pick a variant from the tile's own coordinates so the same ground
           // draws the same way every frame — a variant chosen from a counter or
-          // the clock would shimmer as the camera moved.
-          const variant = tileHash(tx, ty) % tiles.variants;
+          // the clock would shimmer as the camera moved. The animation frame,
+          // by contrast, is supposed to change, and comes from the tick.
+          const variant =
+            (tileHash(tx, ty) % tiles.variants) * tiles.frames + this.waterFrame(tiles.frames);
           // Half a pixel of overdraw: neighbouring diamonds share an edge, and
           // at fractional zoom the seam between them would otherwise show the
           // background through.
@@ -263,7 +268,9 @@ export class Renderer {
             context.drawImage(
               tiles.image,
               0,
-              (tileHash(tx, ty + 7) % tiles.variants) * tiles.height,
+              ((tileHash(tx, ty + 7) % tiles.variants) * tiles.frames +
+                this.waterFrame(tiles.frames)) *
+                tiles.height,
               tiles.width,
               tiles.height,
               screen.x - halfWidth,
@@ -284,6 +291,18 @@ export class Renderer {
         }
       }
     }
+  }
+
+  /**
+   * Which frame an animated terrain tile is on.
+   *
+   * Tzar.ini runs water at four frames a second against a 20 Hz simulation, so
+   * a frame lasts five ticks. Driven by the tick rather than the clock purely
+   * for consistency with everything else the renderer times.
+   */
+  private waterFrame(frames: number): number {
+    if (frames <= 1) return 0;
+    return Math.floor(this.tick / TICKS_PER_WATER_FRAME) % frames;
   }
 
   // --- Entities -------------------------------------------------------------
@@ -440,6 +459,17 @@ export class Renderer {
     // A foundation is drawn translucent, so an unfinished building reads as
     // unfinished without needing a separate sprite per construction stage.
     context.globalAlpha = building.complete ? 1 : 0.55;
+
+    // The shadow goes down first, at the same anchor, so the building sits on
+    // the ground rather than looking pasted onto it.
+    const shadow = this.atlas.resolveOptional({
+      key: def.sprite,
+      race: player.race,
+      kind: 'building',
+      state: 'shadow',
+    });
+    if (shadow) this.drawSprite(shadow, centre.x, centre.y);
+
     this.drawSprite(sprite, centre.x, centre.y, 0, building.id % sprite.framesPerDirection);
     context.globalAlpha = 1;
 
