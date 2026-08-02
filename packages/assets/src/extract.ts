@@ -113,10 +113,18 @@ function loadSprite(archive: Archive, folder: string, base: string): Sprite | nu
   return readSprite(archive.read(entry), dat ? archive.read(dat) : undefined);
 }
 
-/** Pack a sprite into one PNG laid out as directions down, frames across. */
+/**
+ * Pack a sprite into one PNG laid out as directions down, frames across.
+ *
+ * A sprite with several "directions" but a single frame each is not really
+ * directional — it is a building with a few variants, like the three houses
+ * that share one definition. Those are transposed into frames so the renderer
+ * has one concept to pick from instead of two.
+ */
 function packSheet(sprite: Sprite, path: string): SpriteEntry {
-  const directions = sprite.directions;
-  const perDirection = sprite.framesPerDirection;
+  const variantsOnly = sprite.framesPerDirection === 1 && sprite.directions > 1;
+  const directions = variantsOnly ? 1 : sprite.directions;
+  const perDirection = variantsOnly ? sprite.directions : sprite.framesPerDirection;
 
   const width = sprite.width * perDirection;
   const height = sprite.height * directions;

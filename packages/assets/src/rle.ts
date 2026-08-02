@@ -178,14 +178,19 @@ export function readSprite(buffer: Buffer, dat?: Buffer): Sprite | null {
  * that one pose decide the anchor would sink every other frame into the ground.
  */
 function groundAnchor(width: number, height: number, bounds: readonly Bounds[]): Anchor {
-  if (bounds.length === 0) return { x: Math.floor(width / 2), y: height };
+  const fallback = { x: Math.floor(width / 2), y: height };
+  if (bounds.length === 0) return fallback;
 
   const bottoms = bounds.map((b) => b.bottom).sort((a, b) => a - b);
   const centres = bounds.map((b) => (b.left + b.right) / 2).sort((a, b) => a - b);
   const middle = bottoms.length >> 1;
 
-  return {
-    x: Math.round(centres[middle] as number),
-    y: Math.min(height, Math.round(bottoms[middle] as number)),
-  };
+  const x = Math.round(centres[middle] as number);
+  const y = Math.round(bottoms[middle] as number);
+
+  // Not every DAT is a bounding-box table — buildings put something else in
+  // theirs — so an anchor outside the frame means the table was misread, and
+  // the geometric centre is a better guess than a wrong number.
+  if (x < 0 || x > width || y < 0 || y > height) return fallback;
+  return { x, y };
 }
