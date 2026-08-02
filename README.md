@@ -38,6 +38,17 @@ Then open the URL Vite prints. Without original game data the client renders
 with built-in placeholder graphics, which is enough to play and to develop
 against.
 
+If you own the game, point the extractor at your installation to play with its
+own art and sound:
+
+```bash
+npm run extract -- "/path/to/your/Tzar"
+```
+
+It reads the archives, writes PNG sheets and sound clips into a gitignored
+folder under the client, and the client picks them up on the next reload.
+Nothing it produces is ever committed. See [docs/ASSETS.md](docs/ASSETS.md).
+
 ## Packages
 
 | Package | Purpose |
@@ -48,6 +59,7 @@ against.
 | [`@tzar/protocol`](packages/protocol) | Wire messages and the lockstep turn scheduler |
 | [`@tzar/server`](packages/server) | Node.js lobby and lockstep relay |
 | [`@tzar/client`](packages/client) | Browser client: renderer, input, HUD, audio, asset loading |
+| [`@tzar/assets`](packages/assets) | Node tooling that reads your own copy of the game's archives |
 
 The dependency graph is strictly one-directional:
 
