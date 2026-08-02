@@ -13,3 +13,7 @@ assets/original/
 packages/client/public/original/
 *.wdt
 *.rle
+
+# Everything `npm run extract` produces is derived from those same files and is
+# just as copyrighted. It is generated locally, per player, and never committed.
+packages/client/public/game/

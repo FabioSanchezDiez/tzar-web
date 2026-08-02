@@ -6,6 +6,7 @@
     { "path": "packages/sim" },
     { "path": "packages/protocol" },
     { "path": "packages/server" },
-    { "path": "packages/client" }
+    { "path": "packages/client" },
+    { "path": "packages/assets" }
   ]
 }
